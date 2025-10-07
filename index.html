@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alineación Planetaria (MCM)</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración para usar la fuente Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19; /* Fondo oscuro espacial */
+            color: #e2e8f0; /* Texto claro */
+        }
+        .orbit-container {
+            position: relative;
+            /* Se ha reducido el tamaño para que encaje mejor en la UI centralizada */
+            width: 300px; 
+            height: 300px;
+            margin: 0 auto; /* Centrado */
+        }
+        .orbit {
+            position: absolute;
+            border: 1px dashed #475569; 
+            border-radius: 50%;
+        }
+        /* Sol más brillante */
+        .sun {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 45px; 
+            height: 45px;
+            background-color: #fcd34d; 
+            border-radius: 50%;
+            box-shadow: 0 0 20px #fcd34d, 0 0 40px rgba(252, 211, 77, 0.4); 
+            z-index: 10;
+        }
+        .planet {
+            position: absolute;
+            border-radius: 50%;
+            z-index: 5;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        /* Planetas grandes y con brillo */
+        .planet-A { 
+            background-color: #3b82f6; 
+            width: 25px; 
+            height: 25px; 
+            box-shadow: 0 0 10px #3b82f6, 0 0 25px rgba(59, 130, 246, 0.7);
+            opacity: 0.95; 
+        } 
+        .planet-B { 
+            background-color: #ef4444; 
+            width: 22px; 
+            height: 22px; 
+            box-shadow: 0 0 10px #ef4444, 0 0 25px rgba(239, 68, 68, 0.7); 
+            opacity: 0.95; 
+        } 
+        .alignment-flash {
+            animation: flash 0.5s infinite alternate;
+        }
+        @keyframes flash {
+            from { box-shadow: 0 0 10px #10b981; }
+            to { box-shadow: 0 0 30px #10b981, 0 0 60px #10b981; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-4xl mx-auto bg-gray-800 p-6 md:p-10 rounded-xl shadow-2xl border border-gray-700">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-white text-center mb-1">MCM: Alineación Cósmica</h1>
+        <p class="text-center text-lg font-semibold text-teal-400 mb-4">Profesor Daniel Chablé</p>
+        <p class="text-center text-gray-400 mb-6">Encuentra el Mínimo Común Múltiplo (MCM) de los periodos orbitales.</p>
+
+        <!-- Contenedor de Inputs -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 p-4 bg-gray-700 rounded-lg">
+            <!-- Periodo Planeta A -->
+            <div class="space-y-2">
+                <label for="periodA" class="block text-xs font-medium text-blue-300">Periodo A (Azul)</label>
+                <input type="number" id="periodA" value="3" min="1" class="w-full p-2 rounded-lg bg-gray-600 border border-blue-500 text-white focus:ring-2 focus:ring-blue-400 transition" placeholder="Entero > 0">
+            </div>
+            <!-- Periodo Planeta B -->
+            <div class="space-y-2">
+                <label for="periodB" class="block text-xs font-medium text-red-300">Periodo B (Rojo)</label>
+                <input type="number" id="periodB" value="4" min="1" class="w-full p-2 rounded-lg bg-gray-600 border border-red-500 text-white focus:ring-2 focus:ring-red-400 transition" placeholder="Entero > 0">
+            </div>
+            <!-- Botón de Simulación -->
+            <div class="flex items-end">
+                <button id="startButton" onclick="startSetup()" class="w-full p-2.5 rounded-lg bg-green-600 hover:bg-green-500 text-white font-semibold transition duration-200 shadow-lg shadow-green-900/50">
+                    <span id="buttonText">Calcular MCM y Preparar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área de Visualización -->
+        <div class="relative flex flex-col items-center p-4 bg-gray-900 rounded-xl border border-gray-700">
+            
+            <!-- Contenedor de la Órbita -->
+            <div class="orbit-container mb-4">
+                <!-- Sol -->
+                <div class="sun"></div>
+                <!-- Órbitas -->
+                <div id="orbitB" class="orbit" style="width: 250px; height: 250px; top: 25px; left: 25px;"></div>
+                <div id="orbitA" class="orbit" style="width: 150px; height: 150px; top: 75px; left: 75px;"></div>
+                <!-- Planetas (ATRACCIÓN PRINCIPAL) -->
+                <div id="planetA" class="planet planet-A"></div>
+                <div id="planetB" class="planet planet-B"></div>
+            </div>
+
+            <!-- Panel de Control y Tiempo (Control Manual Reducido) -->
+            <div id="controlPanel" class="hidden w-full max-w-sm flex justify-center items-center space-x-3 p-3 bg-gray-800 rounded-full shadow-inner border border-gray-700">
+                
+                <!-- Botón de Reiniciar -->
+                <button id="resetButton" onclick="resetSimulation(true)" title="Reiniciar" class="p-2 rounded-full bg-gray-600 hover:bg-gray-500 transition">
+                    <!-- Icono SVG de Reiniciar -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M3 2v6h6M3 6h11a9 9 0 0 1 0 18h2"></path></svg>
+                </button>
+
+                <!-- Botón Paso a Paso (Manual) -->
+                <button id="stepButton" onclick="stepForward()" title="Avanzar 1 Unidad de Tiempo" class="p-2 rounded-full bg-orange-600 hover:bg-orange-500 transition shadow-lg">
+                    <!-- Icono SVG de Paso Adelante (Flecha) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                </button>
+                
+                <!-- Botón Reproducir / Pausar -->
+                <button id="playPauseButton" onclick="togglePlayPause()" title="Reproducir / Pausar" class="p-3 rounded-full bg-cyan-600 hover:bg-cyan-500 transition shadow-lg">
+                    <!-- Icono SVG de Play (Triángulo) -->
+                    <svg id="playIcon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" class="text-white"><path d="M5 3l14 9-14 9z"/></svg>
+                    <!-- Icono SVG de Pausa (Dos barras) -->
+                    <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" class="text-white hidden"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                </button>
+
+                 <!-- Slider de Velocidad -->
+                 <div class="relative flex flex-col items-center">
+                    <input type="range" id="speedSlider" min="0.1" max="5" value="1" step="0.1" oninput="updateSpeed(this.value)" class="w-20 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer range-lg">
+                    <label for="speedSlider" class="text-xs font-medium text-gray-400 mt-1">Vel: <span id="speedValue">1.0</span>x</label>
+                </div>
+            </div>
+
+            <!-- Mensaje de Alineación -->
+            <div id="alignmentMessage" class="absolute inset-0 bg-green-900/80 backdrop-blur-sm flex items-center justify-center rounded-xl hidden">
+                <div class="text-center p-6 bg-green-800 rounded-lg shadow-2xl alignment-flash">
+                    <p class="text-4xl font-extrabold text-green-300">¡ALINEACIÓN!</p>
+                    <p class="text-lg text-white mt-2">Tiempo: <span id="alignmentTimeMsg" class="font-mono">---</span></p>
+                    <p class="text-base text-green-200 mt-1" id="orbitsCompleted"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Área de Resultados y Data (Debajo de la visualización) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+            <!-- Columna de Tiempo y MCM -->
+            <div class="space-y-4">
+                <div class="bg-gray-700 p-4 rounded-lg">
+                    <h3 class="text-lg font-bold text-teal-400 mb-2">Tiempo de Simulación:</h3>
+                    <p id="currentTime" class="text-5xl font-mono text-white">0</p>
+                    <p class="text-sm text-gray-400 mt-2">Unidades de Tiempo Transcurridas</p>
+                </div>
+                <div class="bg-gray-700 p-4 rounded-lg border-2 border-transparent" id="lcmResultBox">
+                    <h3 class="text-lg font-bold text-purple-400 mb-2">Resultado Matemático (MCM):</h3>
+                    <p id="lcmTime" class="text-5xl font-mono text-white">---</p>
+                    <p class="text-sm text-gray-300 mt-2">Próxima alineación cada <span id="lcmSpan" class="font-bold">---</span> unidades.</p>
+                </div>
+            </div>
+
+            <!-- Columna de Información Orbital -->
+            <div class="space-y-4">
+                <div class="bg-gray-700 p-4 rounded-lg">
+                    <h3 class="text-lg font-bold text-blue-400 mb-2">Planeta A (Periodo: <span id="periodAInfo">3</span>)</h3>
+                    <p id="orbitsAInfo" class="text-4xl font-mono text-blue-300">0.00</p>
+                    <p class="text-sm text-gray-400 mt-1">Órbitas Completadas</p>
+                </div>
+                <div class="bg-gray-700 p-4 rounded-lg">
+                    <h3 class="text-lg font-bold text-red-400 mb-2">Planeta B (Periodo: <span id="periodBInfo">4</span>)</h3>
+                    <p id="orbitsBInfo" class="text-4xl font-mono text-red-300">0.00</p>
+                    <p class="text-sm text-gray-400 mt-1">Órbitas Completadas</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Explicación Pedagógica -->
+        <div class="mt-8 pt-6 border-t border-gray-700">
+            <h3 class="text-2xl font-bold text-gray-200 mb-4">La Lección del MCM</h3>
+            <p class="text-gray-400 mb-4">El **Mínimo Común Múltiplo** (MCM) de dos o más números es el número más pequeño que es **múltiplo** de todos ellos. En este caso, es el tiempo mínimo requerido para que ambos planetas completen un **número entero** de órbitas y vuelvan a alinearse en su punto de partida.</p>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales y acceso a elementos del DOM
+        const planetA = document.getElementById('planetA');
+        const planetB = document.getElementById('planetB');
+        const currentTimeDisplay = document.getElementById('currentTime');
+        const orbitsAInfo = document.getElementById('orbitsAInfo');
+        const orbitsBInfo = document.getElementById('orbitsBInfo');
+        const lcmTimeDisplay = document.getElementById('lcmTime');
+        const lcmSpan = document.getElementById('lcmSpan');
+        const lcmResultBox = document.getElementById('lcmResultBox');
+        const alignmentMessage = document.getElementById('alignmentMessage');
+        const alignmentTimeMsg = document.getElementById('alignmentTimeMsg');
+        const orbitsCompletedDisplay = document.getElementById('orbitsCompleted');
+        const buttonText = document.getElementById('buttonText');
+        const controlPanel = document.getElementById('controlPanel');
+        const playPauseButton = document.getElementById('playPauseButton');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValueDisplay = document.getElementById('speedValue');
+        const periodAInfo = document.getElementById('periodAInfo');
+        const periodBInfo = document.getElementById('periodBInfo');
+
+        let animationFrameId = null;
+        let simulatedTime = 0;
+        let periodA = 0;
+        let periodB = 0;
+        let lcm = 0;
+        let isSimulating = false;
+        let lastTime = 0;
+        let speedMultiplier = 1;
+
+        // Constantes de visualización
+        const orbitRadiusA = 75; 
+        const orbitRadiusB = 125; 
+        const centerOffset = 150; 
+        // Tolerancia estricta para el modo continuo.
+        const ALIGNMENT_TOLERANCE = 0.05; 
+
+        // --- FUNCIONES MATEMÁTICAS ---
+
+        function gcd(a, b) {
+            a = Math.abs(a);
+            b = Math.abs(b);
+            while (b) {
+                [a, b] = [b, a % b];
+            }
+            return a;
+        }
+
+        function calculateLCM(a, b) {
+            if (a === 0 || b === 0) return 0;
+            return Math.round(Math.abs(a * b) / gcd(a, b));
+        }
+
+        // --- LÓGICA DE ACTUALIZACIÓN DE ESTADO Y POSICIÓN ---
+
+        function getCoords(time, period, radius, isAlignmentMoment) {
+            let angle;
+            
+            // Si es momento de alineación forzada, el ángulo es 0 (arriba).
+            if (isAlignmentMoment) {
+                 angle = 0; 
+            } else {
+                 // Calcular el ángulo en grados (0 a 360)
+                 angle = (time * (360 / period)) % 360;
+            }
+            
+            // Convertir a radianes, ajustando 0° para que sea la parte superior (-90 grados)
+            const angleRad = (angle - 90) * (Math.PI / 180); 
+            
+            const x = centerOffset + radius * Math.cos(angleRad);
+            const y = centerOffset + radius * Math.sin(angleRad);
+            
+            return { x, y };
+        }
+
+        /**
+         * Actualiza las posiciones visuales de los planetas y los contadores.
+         * @param {number} time - El tiempo simulado para el cual se debe actualizar.
+         */
+        function updatePositions(time) {
+            
+            // La variable 'time' es el tiempo real que pasa en la simulación.
+            simulatedTime = time;
+
+            let timeToDisplay = Math.round(time); // El tiempo principal siempre se muestra como entero.
+            let isAlignmentMoment = false;
+            
+            if (lcm > 0 && time > 0) {
+                // Buscamos el múltiplo de LCM más cercano al tiempo actual
+                const timeAtAlignment = lcm * Math.round(time / lcm); 
+                
+                // Si el tiempo real está muy cerca de un múltiplo del MCM...
+                if (Math.abs(time - timeAtAlignment) < ALIGNMENT_TOLERANCE) {
+                    // Y si ese múltiplo es igual al LCM o mayor...
+                    if (timeAtAlignment >= lcm) {
+                        isAlignmentMoment = true;
+                        timeToDisplay = timeAtAlignment; // Forzamos la visualización al número exacto del MCM.
+                    }
+                }
+            }
+
+            // 1. Actualizar el tiempo en la pantalla y órbitas
+            currentTimeDisplay.textContent = timeToDisplay;
+            
+            const orbitsA = (time / periodA).toFixed(2);
+            const orbitsB = (time / periodB).toFixed(2);
+            orbitsAInfo.textContent = orbitsA;
+            orbitsBInfo.textContent = orbitsB;
+
+            // 2. Calcular y aplicar coordenadas
+            const coordA = getCoords(time, periodA, orbitRadiusA, isAlignmentMoment);
+            const coordB = getCoords(time, periodB, orbitRadiusB, isAlignmentMoment);
+
+            planetA.style.left = `${coordA.x}px`;
+            planetA.style.top = `${coordA.y}px`;
+
+            planetB.style.left = `${coordB.x}px`;
+            planetB.style.top = `${coordB.y}px`;
+
+            // 3. Controlar el mensaje de alineación y la detención
+            if (isAlignmentMoment && timeToDisplay >= lcm) {
+                // Es un múltiplo del MCM (ej. 12, 24, 36...)
+                
+                // Muestra el mensaje y activa el flash
+                alignmentMessage.classList.remove('hidden');
+                alignmentTimeMsg.textContent = timeToDisplay;
+                lcmResultBox.classList.add('alignment-flash'); 
+                
+                // Mostrar cuántas vueltas ha dado cada planeta (números enteros)
+                const nA = timeToDisplay / periodA;
+                const nB = timeToDisplay / periodB;
+                orbitsCompletedDisplay.textContent = `Vueltas completadas: ${nA} (Planeta A) y ${nB} (Planeta B).`;
+                
+                if (isSimulating) {
+                    // FIX: Detener la simulación 
+                    stopSimulation(); 
+                }
+            } else {
+                // Desactivar el mensaje y el flash
+                alignmentMessage.classList.add('hidden');
+                lcmResultBox.classList.remove('alignment-flash');
+            }
+        }
+        
+        // --- CONTROL DE SIMULACIÓN ---
+
+        function startSetup() {
+            // Actúa como un interruptor de Reiniciar/Calcular
+            if (controlPanel.classList.contains('flex')) {
+                resetSimulation(true);
+                return;
+            }
+
+            const inputA = parseInt(document.getElementById('periodA').value);
+            const inputB = parseInt(document.getElementById('periodB').value);
+
+            if (isNaN(inputA) || isNaN(inputB) || inputA <= 0 || inputB <= 0) {
+                console.error("Error: Ingrese periodos orbitales válidos (números enteros positivos).");
+                return;
+            }
+
+            periodA = inputA;
+            periodB = inputB;
+            lcm = calculateLCM(periodA, periodB);
+            
+            // Actualizar información en el DOM
+            lcmTimeDisplay.textContent = lcm;
+            lcmSpan.textContent = lcm;
+            lcmResultBox.classList.add('border-purple-400');
+            periodAInfo.textContent = periodA;
+            periodBInfo.textContent = periodB;
+            
+            // Mostrar panel de control y ocultar botón de setup
+            controlPanel.classList.remove('hidden');
+            controlPanel.classList.add('flex');
+            buttonText.textContent = 'Reiniciar Simulación';
+            
+            // Iniciar en el tiempo 0
+            updatePositions(0);
+        }
+
+        function animateSimulation(timestamp) {
+            if (!isSimulating) return;
+
+            if (lastTime === 0) lastTime = timestamp;
+            
+            const deltaTime = (timestamp - lastTime) / 1000; // Tiempo en segundos
+            
+            // Factor de ajuste para que 1x sea visiblemente rápido.
+            const timeFactor = 5; 
+            const timeStep = deltaTime * speedMultiplier * timeFactor; 
+            
+            simulatedTime += timeStep;
+            lastTime = timestamp;
+
+            updatePositions(simulatedTime);
+
+            animationFrameId = requestAnimationFrame(animateSimulation);
+        }
+
+        /**
+         * Avanza la simulación 1 unidad de tiempo de forma manual (entero limpio).
+         */
+        function stepForward() {
+            if (!controlPanel.classList.contains('flex')) return;
+            
+            if (isSimulating) stopSimulation();
+
+            // Asegura que el tiempo avanza al siguiente entero limpio.
+            // Uso de 0.0001 para manejar la precisión de coma flotante y asegurar el avance.
+            simulatedTime = Math.ceil(simulatedTime + 0.0001); 
+
+            updatePositions(simulatedTime);
+        }
+
+        function togglePlayPause() {
+            if (!controlPanel.classList.contains('flex')) return;
+
+            if (isSimulating) {
+                stopSimulation();
+            } else {
+                startContinuousSimulation();
+            }
+        }
+
+        function startContinuousSimulation() {
+            if (isSimulating) return;
+            isSimulating = true;
+            lastTime = 0; 
+            playIcon.classList.add('hidden');
+            pauseIcon.classList.remove('hidden');
+            playPauseButton.classList.remove('bg-cyan-600', 'hover:bg-cyan-500');
+            playPauseButton.classList.add('bg-pink-600', 'hover:bg-pink-500');
+            animationFrameId = requestAnimationFrame(animateSimulation);
+        }
+
+        function stopSimulation() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            isSimulating = false;
+            playIcon.classList.remove('hidden');
+            pauseIcon.classList.add('hidden');
+            playPauseButton.classList.remove('bg-pink-600', 'hover:bg-pink-500');
+            playPauseButton.classList.add('bg-cyan-600', 'hover:bg-cyan-500');
+        }
+        
+        function updateSpeed(value) {
+            speedMultiplier = parseFloat(value);
+            speedValueDisplay.textContent = speedMultiplier.toFixed(1);
+        }
+
+        function resetSimulation(fullReset = false) {
+            stopSimulation();
+            simulatedTime = 0;
+            
+            // Restablecer displays
+            currentTimeDisplay.textContent = '0';
+            orbitsAInfo.textContent = '0.00';
+            orbitsBInfo.textContent = '0.00';
+            
+            if (fullReset) {
+                lcm = 0;
+                lcmTimeDisplay.textContent = '---';
+                lcmSpan.textContent = '---';
+                buttonText.textContent = 'Calcular MCM y Preparar';
+                controlPanel.classList.add('hidden');
+                controlPanel.classList.remove('flex');
+                lcmResultBox.classList.remove('border-purple-400', 'alignment-flash');
+                lcmResultBox.classList.add('border-transparent');
+            }
+            
+            // Ocultar mensajes de alineación
+            alignmentMessage.classList.add('hidden');
+            orbitsCompletedDisplay.textContent = '';
+
+            // Mover planetas a la posición inicial (tiempo 0)
+            updatePositions(0);
+        }
+
+        // Inicializar la posición de los planetas al cargar
+        window.onload = () => {
+             resetSimulation(true); 
+        };
+    </script>
+</body>
+</html>
